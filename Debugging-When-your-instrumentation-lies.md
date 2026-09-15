@@ -105,7 +105,47 @@ numbers were correct; one of them was munged.
 
 ---
 
-## 5. The general lesson
+## 5. A grep that counts only what you want cannot tell "absent" from "never ran"
+
+Twice in one day an experiment reported a clean negative that was infrastructure, not a finding.
+
+An ARC-tree test reported **zero floppy nodes** — the daemon it needed was not running, and the
+whole run had failed in five lines. The rerun reported zero again — this time because rebuilding
+the emulator had invalidated the checkpoint (`checkpoint.c` refuses a build-ID mismatch;
+[`tools/restamp-ckpt.py`](https://github.com/pappadf/powermac-nt-hal/blob/main/tools/restamp-ckpt.py)
+fixes that when no checkpointed structure changed). Both times the filter counted only
+`FloppyDiskPeripheral`, so "the veneer built no node" and "nothing happened at all" produced
+identical output.
+
+**Count a sentinel as well as the thing you are looking for.** The third attempt reported
+`dump_node: 31  FloppyDiskPeripheral: 2` — the 31 is what makes the 2 trustworthy.
+
+A related trap in the same session: `machine.screen.checksum()` with no arguments hashes
+`stride × height`, and the stride padding is off-screen video memory the display driver uses as
+scratch. It churns while the picture is perfectly still, so a "has the screen changed?" test
+built on it is always true. The visible-region form takes four arguments.
+
+## 6. A negative result is only as strong as the condition you took it under
+
+Worse than a broken filter, because it looks like knowledge. "The veneer does not enumerate the
+floppy" was measured with `/chosen bootpath` pointing at the hard disk, and written down without
+that condition. Point `bootpath` at the drive and the node appears immediately.
+
+The observation was correct; the generalisation was wrong; and it was the generalisation that got
+published — where it would have sent the next person to rewrite a firmware they did not need to
+touch. Write the condition beside the result, especially when the result is a negative.
+
+## 7. `map-space` exists only inside the pe-loader package
+
+`bad address to DMA-MAP-IN` looks like a firmware limitation and is usually a missing mapping.
+`map-space` is a method of `/packages/pe-loader`; issued outside `dev /packages/pe-loader` it is
+an unknown word, the buffer is never mapped, and the subsequent `read-blocks` fails in a way that
+reads exactly like "this device cannot do DMA". The floppy reads perfectly once mapped —
+`EB 3C 90 'MSDOS5.0'`, byte for byte.
+
+I reported that failure as a hardware conclusion twice before checking the mapping.
+
+## 8. The general lesson
 
 > **Calibrate a debugger against a value you already know before you trust what it tells you.**
 

@@ -1,10 +1,25 @@
 # Reference: veneer patch catalogue
 
+> **Updated 15 September 2026.** Three sites were missing from this page and are now in
+> [`tools/mkveneer.py`](https://github.com/pappadf/powermac-nt-hal/blob/main/tools/mkveneer.py),
+> which applies every patch below to the **file** rather than to memory:
+>
+> | VA | shipped | patched | why |
+> |---|---|---|---|
+> | `0x514E0` | `0x48000605` | `0x60000000` | `claim` SYSTEM PARAMETER BLOCK — skip the failure path (ledger row 1) |
+> | `0x51E3C` | `0x4BFFFCA9` | `0x60000000` | `claim` RESTART BLOCK — likewise |
+> | `0x53DB0` | `0x554AA016` | `0x39400000` | `li r10,0` in the boot-path derivation; **CD-only**, paired with the `\PPC\SETUPLDR` string at `0x5CD30` |
+>
+> `mkveneer.py` verifies each site's shipped word before writing and refuses an image these
+> addresses were not derived from — the check a distributable patcher needs.
+
 > **This page owns:** every firmware patch this project applies, what it fixes, and — critically —
 > **which media it is correct for.**
 
-All of these are applied to `VENEER.EXE` **in memory, at load time**. The file is never modified
-and is never redistributed.
+All of these are applied to `VENEER.EXE`. They used to be poked into **memory at load time**;
+since 15 September `mkveneer.py` writes them into a **copy of the file** instead, which is what
+lets a cold boot need no pokes at all. Either way the patches are ours and the veneer is the
+user's: nothing here is redistributed.
 
 > ⚠ **Addresses are specific to one binary.** They are image virtual addresses in the
 > `VENEER.EXE` from the OEM 000-48303 CD, loaded at base `0x50000`. A different veneer build would

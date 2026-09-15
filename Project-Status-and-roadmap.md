@@ -3,7 +3,7 @@
 > **This page owns:** where the project actually is, and what is next. It is the page expected to
 > change most often — check the date before trusting it.
 
-**Last updated: 14 September 2026.**
+**Last updated: 15 September 2026.**
 
 If this page and the repository disagree, the repository is right.
 [`STORY.md`](https://github.com/pappadf/powermac-nt-hal/blob/main/STORY.md) and the draft
@@ -14,13 +14,17 @@ happens; this page is a summary.
 
 ## In one paragraph
 
-Windows NT 4.0's text-mode Setup **installs completely** onto an emulated Apple Network Server
-500, using a HAL built from this repository's source with clang and lld. The installed system
-**boots** — firmware, veneer, `OSLOADER.EXE`, the registry, boot drivers, kernel and HAL — and
-now runs the **second, graphical half of Setup**: the wizard draws at 640x480 on the machine's
-Cirrus and copies files from the CD to the installed volume. It has never run on real hardware,
-and a handful of firmware workarounds are still in the loop — including one, the video resource
-bypass, that graphics-mode Setup currently depends on.
+Windows NT 4.0 **installs completely and reaches its desktop** on an emulated Apple Network
+Server 500, using a HAL built from this repository's source with clang and lld. The whole chain
+runs: firmware → veneer → `OSLOADER.EXE` → registry → boot drivers → kernel and HAL → text-mode
+Setup → **GUI-mode Setup** → logon → the shell, in graphics mode at 640x480 on the machine's
+Cirrus, with keyboard and mouse through the HAL's own Cuda/ADB transport. Setup's own detection
+names the parts: computer *"Apple Network Server 500/700"*, display *"cirrus compatible display
+adapter"*. A patched CD and staging image now **cold-boot Setup from power-on with no memory
+pokes and no breakpoints** — the veneer patches are bytes in the image rather than instructions
+someone types. It has never run on real hardware, and workarounds remain in the loop — including
+the video resource bypass, which graphics-mode Setup still depends on, and two registry values
+that have to be corrected by hand after Setup writes them wrongly.
 
 ---
 

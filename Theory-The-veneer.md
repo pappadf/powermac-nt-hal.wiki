@@ -1,5 +1,12 @@
 # The veneer
 
+> **The ARC tree is built from what `/chosen bootpath` names.** Measured 15 September: with
+> `bootpath` on the hard disk the tree holds one `FloppyDiskPeripheral`, and it is the `fdisk(0)`
+> tail of the **CD-ROM** path, not a floppy drive. Point `bootpath` at `/bandit/gc/swim3` and a
+> second `DiskController` and `FloppyDiskPeripheral` appear — but the veneer has no SWIM3 case, so
+> it derives `multi(0)other(0)other(0)`, and `VrOpen` on that returns `EIO`. The device is found;
+> the I/O is what fails, even though Open Firmware reads the same drive with `read-blocks`.
+
 > **This page owns:** `VENEER.EXE` — the program that makes Open Firmware look like ARC, and
 > without which none of this would boot.
 

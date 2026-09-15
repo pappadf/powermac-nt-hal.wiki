@@ -51,6 +51,14 @@ one of them defeats a check that is arguably correct, and is flagged as such whe
 
 ## Group 1 — firmware patches (rows 1–5)
 
+> **Changed 15 September 2026.** Rows 1–5 are no longer memory pokes.
+> [`tools/mkveneer.py`](https://github.com/pappadf/powermac-nt-hal/blob/main/tools/mkveneer.py)
+> writes them into `VENEER.EXE` itself, verifying each site's shipped word first and refusing an
+> image the addresses were not derived from. They are still patches to a proprietary binary and
+> still belong here — what changed is that they are bytes in a file rather than instructions a
+> human types at Open Firmware, which is what `CHARTER.md` §3.1 asked for. A cold boot now needs
+> only the four legitimate firmware steps.
+
 The largest group, and all the same shape: small patches applied to `VENEER.EXE` **in memory at
 load time**, never to the file. → [The veneer](Theory-The-veneer)
 
@@ -144,6 +152,17 @@ outstanding work, because it is what stands between "boots under a test rig" and
 | 13 | Both partitions pre-created, so Setup never runs its own partition-creation path | dodges a `setupdd.sys` crash rather than fixing it |
 | 14 | The disk spliced into the checkpoint's delta at run time | a property of the test rig, not of the machine |
 | ~~15~~ | ~~`SYSTEM` and `DEFAULT` restored from their own `.SAV` copies~~ **retired (wall 50)** | the damage was a HAL bug, not a bad capture: `IoMapTransfer` promised the SCSI chip a contiguous run across pages that were not, so one file's data landed on NT's cached FAT page. Fixed in `dma.c`; installs verify clean and nothing needs repairing |
+
+| 16 | `Services\i8042prt\Start` changed from `4` (disabled) to `1` on the installed hive | edits the registry Setup wrote, rather than finding out why Setup wrote it wrong. Without it the installed system has **no keyboard**: the driver file is correct and present, but the service never starts |
+| 17 | `Services\kbdclass\Group` changed from `"Pointer Port"` to `"Keyboard Class"` | same. In NT's own `ServiceGroupOrder`, "Pointer Port" loads *before* "Keyboard Port", so the class driver initialises before the port driver it has to open exists |
+
+**Rows 16 and 17, added 15 September 2026,** are the price of a working keyboard in GUI-mode
+Setup, and they are suspicious as a pair. Text-mode Setup's hardware list reads *"Keyboard: XT,
+AT, or Enhanced Keyboard (83-104 keys)"* and *"Pointing Device: Mouse Port Mouse"* — both of
+which `TXTSETUP.SIF` maps to `i8042prt` — yet it writes the keyboard service disabled and the
+keyboard class driver into a pointer group. Every **mouse** equivalent comes out correct. Two
+wrong values, both keyboard, both from the same pass: that is specific enough to have one cause,
+and finding it would retire both rows at once. Until then they are hand edits to a user's hive.
 
 These are the least worrying: none of them is a claim about the hardware.
 

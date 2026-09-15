@@ -1,5 +1,18 @@
 # Checkpoints and deltas
 
+> **Rebuilding the emulator invalidates every checkpoint.** A checkpoint stores the build ID
+> (`__DATE__ " " __TIME__`) of the binary that wrote it and `checkpoint.c` refuses a mismatch —
+> so a one-line fix to the emulator silently breaks every saved state in the tree, and
+> `run-boot.py` dies with *"Failed to open checkpoint file for reading"*.
+> [`tools/restamp-ckpt.py`](https://github.com/pappadf/powermac-nt-hal/blob/main/tools/restamp-ckpt.py)
+> rewrites the header **when the rebuild changed no checkpointed structure** — verify that
+> yourself; a change to a device's registers or a serialised struct means regenerating instead.
+>
+> Since `mkcoldboot.py` exists, the pre-`go` checkpoint saves only ~2 minutes (a full cold boot is
+> about three). Checkpoints taken *mid-Setup* are where the value is: one at the GUI wizard turned
+> a 20-minute replay into 20 seconds. Treat them as an accelerator, never as evidence — one
+> restored a page behind the state it was saved at.
+
 > **This page owns:** the copy-on-write model every run on this project depends on — and the two
 > ways it will quietly mislead you.
 

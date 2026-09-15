@@ -1,5 +1,16 @@
 # Reference: error codes seen
 
+> **Added 15 September 2026 — `VrOpen returned 8` = `EIO`.** Seen when `/chosen bootpath` names
+> the SWIM3 floppy (`/bandit/gc/swim3`): the veneer builds ARC nodes for it, derives the path
+> `multi(0)other(0)other(0)` — it has no SWIM3 case and falls through to "other" — and then the
+> open fails with 8. On the ARC status ordering (`ESUCCESS, E2BIG, EACCES, EAGAIN, EBADF, EBUSY,
+> EFAULT, EINVAL, EIO, …`) that is `EIO`, **not** `ENODEV`. The ordering is corroborated by this
+> project's own wall 22, where `VrOpen returned d` = 13 = `ENODEV`.
+>
+> The distinction matters: the device is *found* and the I/O fails, even though Open Firmware
+> reads the same drive correctly with `read-blocks`. See
+> [the boot floppy plan](https://github.com/pappadf/powermac-nt-hal/blob/main/docs/2026-09-15-the-boot-floppy.md) §4.
+
 > **This page owns:** every failure this project has met, with what it actually turned out to
 > mean on this machine.
 
