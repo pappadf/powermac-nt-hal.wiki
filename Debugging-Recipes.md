@@ -207,6 +207,50 @@ python3 tools/gsh.py 'echo "pc=${machine.cpu.pc} r2=${machine.cpu.r2}"'
 Execution is deterministic, so a re-run reproduces the same state exactly — but inspecting what is
 already loaded is free, and more than once the answer was sitting in a daemon nobody had touched.
 
+## 9. Compare the same event stream from two environments
+
+When something works in one place and not another — headless against the web UI, one machine
+configuration against another — do not start with a hypothesis. Make both sides emit the same
+event stream and find the first line that differs. Everything above that line is provably the
+same; the bug is at it or just after it.
+
+The Cirrus card narrates itself at level 1: every SR07/SR17 write with the linear-addressing
+state, every access to the legacy window that lands in display memory ("window write"), every
+BLT start. Turn it on **before** the boot you are comparing:
+
+```
+debug.log 54m30 level=1
+```
+
+In the web UI that is typed into the Terminal panel; the lines print there and in the Logs
+panel. Headless, the same line in the script sends them to stdout.
+
+To reproduce a *user's* boot headless, keep Open Firmware's console on the screen — do not
+`setenv output-device ttya` (see [When your instrumentation lies](Debugging-When-your-instrumentation-lies)
+§8). Type through the ADB keyboard in pieces of four characters (the queue is sixteen deep) and
+read progress off the framebuffer:
+
+```
+let c = try(machine.screen.checksum(), 0)     # 0 until a mode is programmed
+machine.adb.keyboard.type("load")             # ... " fd:", ",\bo", "otdi", "sk.o", "f", "
+"
+```
+
+`machine.screen.checksum()` is the framebuffer as the emulator sees it — the renderer, the
+canvas and WebGL are not involved — so a value read in the browser's Terminal is directly
+comparable to one read headless. Three values are worth knowing for the installed system at
+640×480×8:
+
+| checksum | what is on the screen |
+|---|---|
+| `2030139037` | the "Windows NT Setup" backdrop, wizard not yet drawn |
+| `1594464709` | the Setup wizard, first page |
+| `-857488468` | wall E28: red HAL console text, one grey `< Back` button |
+
+A boot that works passes through the first two and stops on the second. A checksum that appears
+in neither column is a state the working boot never enters — which is a much stronger fact than
+"the screen looks wrong".
+
 ---
 
 ## Next

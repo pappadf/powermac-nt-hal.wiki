@@ -145,7 +145,38 @@ reads exactly like "this device cannot do DMA". The floppy reads perfectly once 
 
 I reported that failure as a hardware conclusion twice before checking the mapping.
 
-## 8. The general lesson
+## 8. A headless run that never lets the firmware touch the hardware
+
+Every headless script in this project used to begin the same way: if the `0 >` prompt did not
+appear on the serial port, type `setenv output-device ttya` / `setenv input-device ttya` on the
+ADB keyboard and restart, so the shell could read Open Firmware over `machine.scc.a.sent()`.
+Convenient — and it meant Open Firmware never opened its display driver. The Cirrus 54M30 went
+into NT with every register at its reset value.
+
+A user's browser has no serial port. Open Firmware's console is the screen, its Cirrus FCode
+driver runs before NT, and it leaves `SR07 = $F1` and `SR17 = $66` behind: linear addressing on,
+memory-mapped BLT registers at the *top of linear space*. `cirrus.sys` read-modify-writes SR17,
+keeps bit 6, and then writes its BLT registers at `$B8000` — where nothing decodes them any more.
+Every register write became a pixel, START read back `$0`, not one BLT ever ran, and GUI-mode
+Setup came up as the backdrop with one grey `< Back` button (wall E28, 17 September 2026).
+
+Meanwhile every headless run drew the wizard perfectly — for a day — and each "it works
+headless" result was measuring a boot no user ever performs. The disk, the floppy, the HAL, the
+CD, build flags, pacing, retained state and wasm codegen were all eliminated one by one before
+anyone compared the two environments' *event streams*. The differential took two lines:
+
+```
+browser:   [54m30] 1 SR17 = $66: memory-mapped BLT registers at the top of the linear aperture
+headless:  [54m30] 1 SR17 = $04: memory-mapped BLT registers at $B8000
+```
+
+The lesson is section 6 again in a different coat: a negative result taken under a condition
+the user is not in says nothing about the user. Reproduce with the console on the **screen**,
+typing through `machine.adb.keyboard.type` and reading progress from `machine.screen.checksum()`
+— see [Debugging recipes](Debugging-Recipes) §9 — and reach for a differential log before a
+hypothesis.
+
+## 9. The general lesson
 
 > **Calibrate a debugger against a value you already know before you trust what it tells you.**
 

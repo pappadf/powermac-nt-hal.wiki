@@ -70,6 +70,32 @@ except the three below.
 | 13 | Copying files, Saving Configuration | wait |
 | 14 | Installed successfully | Enter (*Restart Computer*) |
 
+### If it stops at the backdrop with one grey button
+
+Red HAL console text still on the screen, the blue "Windows NT Setup" backdrop or none of it,
+and a single grey `< Back` — and the emulator itself still answers in the Terminal panel. That
+is **wall E28**, and it is a HAL version, not a broken disk.
+
+Open Firmware's own Cirrus driver runs before NT whenever its console is on the screen, and it
+leaves `SR17 = $66`: bit 6 set, which with linear addressing on puts the BLT register block at
+the top of linear space. `cirrus.sys` inherits the bit and writes its registers at `$B8000`
+anyway, so nothing ever blits. HALs from commit `daea7d6` onward clear bit 6 before the driver
+loads. To check which you have, type `debug.log 54m30 level=1` in the Terminal panel *before*
+`bootdisk.of` and watch for the HAL's line:
+
+```
+[54m30] 1 SR17 = $26: memory-mapped BLT registers at $B8000        ← fixed HAL
+[54m30] 1 SR17 = $66: memory-mapped BLT registers at the top ...   ← old HAL, only
+```
+
+Two ways to get the fixed HAL onto a disk. Rebuild the floppy (`make floppy ISO=…`) and run
+text-mode Setup again; or overwrite `hal.dll` in place on the ARC system partition — the copy
+the loader uses is the one on partition 1, not `\WINNT\system32` — which works when the new
+file is the same size (48,128 bytes for the builds so far).
+
+Headless runs never showed this, because they read Open Firmware over the serial port and OF
+never touched the card. See [When your instrumentation lies](Debugging-When-your-instrumentation-lies) §8.
+
 ### The three that are not Enter
 
 **Registration.**
