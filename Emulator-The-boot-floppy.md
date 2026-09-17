@@ -21,18 +21,34 @@ Two things fall out of that, and both matter more than the tidiness:
 
 ## 1. What is on it
 
-```
-\PPC\VENEER.EXE      the ARC firmware veneer, read by Open Firmware as raw blocks
-\PPC\VENEERD.EXE     the same, patched for booting the installed system
-\HALSHINR.DLL        our HAL
-\CIRRUS.SYS          the display miniport   } from your own media, not ours
-\CIRRUS.DLL          the display driver     }
-\ADBPORT.SYS         ADB keyboard + mouse + the OEM disk as a RAM floppy
-\TXTSETUP.OEM        the OEM descriptor Setup reads
-\SETUP.OF            Open Firmware script: configure this machine, once
-\BOOT.OF             Open Firmware script: start Setup from the CD, every boot
-\BOOTDISK.OF         Open Firmware script: start the installed system
-```
+| file | what it is | where it comes from |
+|---|---|---|
+| `\HALSHINR.DLL` | our HAL | **this project** — built from source |
+| `\ADBPORT.SYS` | ADB keyboard + mouse, and the OEM disk as a RAM floppy | **this project** — `drivers/adbport/` |
+| `\TXTSETUP.OEM` | the OEM descriptor Setup reads | **this project** — generated |
+| `\SETUP.OF` | Open Firmware script: configure this machine, once | **this project** — generated |
+| `\BOOT.OF` | Open Firmware script: start Setup from the CD, every boot | **this project** — generated |
+| `\BOOTDISK.OF` | Open Firmware script: start the installed system | **this project** — generated |
+| `\PPC\VENEER.EXE` | the ARC firmware veneer, read by Open Firmware as raw blocks | **Microsoft**, off your CD — and **patched** by `mkveneer.py` |
+| `\PPC\VENEERD.EXE` | the same, patched differently for booting the installed disk | **Microsoft**, off your CD — **patched** |
+| `\PPC\SETUPLDR` | NT's text-mode Setup loader | **Microsoft**, off your CD |
+| `\CIRRUS.SYS` | the display miniport | **Microsoft/Cirrus**, off your CD — and **patched** (ledger row 6) |
+| `\CIRRUS.DLL` | the display driver | **Microsoft/Cirrus**, off your CD |
+
+> ### ⚠ Do not redistribute the floppy image
+>
+> Five of those eleven files are Microsoft binaries from your own CD, and **three of them are
+> modified** — the two veneers and `cirrus.sys`. Sharing a built image means redistributing
+> Microsoft code, in modified form, which this project does not do and cannot permit. The
+> repository's [`PROVENANCE.md`](https://github.com/pappadf/powermac-nt-hal/blob/main/PROVENANCE.md)
+> states the policy: third-party NT binaries are **run and read locally, never redistributed**.
+>
+> `mkbootfloppy.py` is built around that. **Every Microsoft file it places on the image is named
+> by you on the command line** — the tool ships no copy of any of them. What is shareable is the
+> *tool*; anyone with their own licensed CD runs it and gets a byte-identical floppy.
+>
+> The two files that *are* ours — `HALSHINR.DLL` and `ADBPORT.SYS` — are GPL-2.0-only, so they
+> may be distributed on their own terms, accompanied by their source.
 
 The disk is **a normal FAT12 floppy and a raw block device at the same time**. Open Firmware
 reads `VENEER.EXE` off it as sixteen `read-blocks` calls at a fixed block number — it has no
