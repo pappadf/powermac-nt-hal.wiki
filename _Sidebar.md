@@ -31,13 +31,14 @@
 - [Getting Granny Smith](Emulator-Getting-Granny-Smith)
 - [Media you must supply](Emulator-Media-you-must-supply)
 - [Building the HAL](Emulator-Building-the-HAL)
-- [Making an OEM CD](Emulator-Making-an-OEM-CD)
+- [The boot floppy](Emulator-The-boot-floppy)
 - [Preparing disks](Emulator-Preparing-disks)
 - [Running text-mode Setup](Emulator-Running-text-mode-Setup)
 - [Capturing the installed image](Emulator-Capturing-the-installed-image)
 - [Booting the installed system](Emulator-Booting-the-installed-system)
 - [Iterating on the HAL](Emulator-Iterating-on-the-HAL)
 - [Checkpoints and deltas](Emulator-Checkpoints-and-deltas)
+- [Making an OEM CD](Emulator-Making-an-OEM-CD) *(retired)*
 
 **Real hardware**
 

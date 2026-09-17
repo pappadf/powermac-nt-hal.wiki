@@ -206,6 +206,48 @@ would make the conflict scan pass *on its merits* rather than be defeated.
 
 ---
 
+## 5a. Wall 28 — the BitBLT engine *(solved)*
+
+With the driver loading and the palette right, GUI-mode Setup still drew almost nothing: one
+grey button in the right place, and then a driver spinning for ever. `cirrus.dll` does not draw
+its fills on the CPU. It hands them to the **GD5430's BitBLT engine**, reaching it through
+memory-mapped registers in the legacy VGA window at `0xB8000` — and the emulated 54M30 had
+neither the engine nor the window. The driver wrote a blit, set the start bit, polled the status
+bit, and the status bit never cleared.
+
+The emulator now models both (`cards/cirrus54m30.c`):
+
+* **The window, mirrored.** The chip decodes its 128 KB VGA window at `0xA0000`, which Bandit
+  will not forward — the same fact that put the miniport's access range at `0x90000000` in the
+  first place. So the model exposes the same 128 KB at the top of BAR0's 16 MB aperture. That
+  placement is a convention of the model, not a property of the part, and the source says so.
+* **The engine**, synchronously: screen-to-screen with the decrementing direction bit, 8×8
+  pattern copy with the vertical preset, colour expansion at 8 and 16 bpp with and without
+  transparency, system-to-screen fed by CPU writes, `GR2F`'s left-edge clip, and all sixteen
+  raster operations.
+
+**How we know it is right.** On 14 September the same `cirrus.dll` drew the Setup wizard
+*entirely on the CPU*, with no engine present, and that screenshot is in the repository. The
+engine-drawn screen differs from it in **0 of 307,200 pixels** — the same driver, two completely
+different code paths, the identical framebuffer. Across two runs a real driver then issued 5,402
+blits with no unknown ROP, no unsupported expansion width and no write to a reserved offset.
+
+Two things the effort taught that are worth carrying:
+
+* **The register block arrives at the documented offsets.** A capture of the driver's registers
+  taken out of video memory appeared to show every byte at `offset ^ 7`, which looked like the
+  driver pre-XORing its addresses for a byte-swapping host bridge. It was not: `machine.memory.dump`
+  reads bytes with no little-endian address munge, so it printed the byte at `A ^ 7` in position
+  `A`. A measurement taken through an uncalibrated instrument is a measurement of the instrument
+  — see [When your instrumentation lies](Debugging-When-your-instrumentation-lies).
+* **The window's banking arithmetic is modelled but untested.** Nothing on this machine drives
+  the window through `GR9`/`GRA`/`GRB`. Do not cite a run that never exercised it as verifying it.
+
+This did **not** retire the aperture workaround above: ledger row 6 stands, and a linear
+framebuffer miniport paired with `framebuf.dll` remains the route that would retire it.
+
+---
+
 ## 6. Wall 51 — the display driver NT tried first *(solved)*
 
 With the conflict out of the way and a clean install underneath, the boot reached `win32k` and

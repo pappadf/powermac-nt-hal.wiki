@@ -76,6 +76,24 @@ out to be in practice**, which is not always what the message says.
 
 ---
 
+## Messages that mean something other than what they say
+
+Four seen on 17 September, each of which reads as one fault and is another. They are grouped
+because the pattern is the point.
+
+| What you see | What it is |
+|---|---|
+| `load-base loadsize eval` → **an unknown word whose name prints as blanks** | **The machine has too little RAM.** `setup.of` sets `load-base` to `3E00000` (62 MB); on the 32 MB default `load` still reports `ok` and `loadsize` still reads `1B42`, because the *read* succeeded — but nothing is at the destination, so `eval` reads back NULs and Open Firmware names a word made of them. Set the machine to 64 MB |
+| `VrOpen returned 8`, after `boot.of` has otherwise run perfectly | **The CD is not where the script says.** `boot.of` hands Open Firmware `/bandit/53c825@11/sd@0,0`; a disc at any other id leaves the veneer opening an empty target. Check with `" /bandit/53c825@11/sd@0,0" open-dev .` — `0` means nothing is there |
+| *"The Product Id you entered is not valid"* | **Probably not the key.** The Registration page's three boxes do **not** auto-advance; typing all seventeen digits straight through leaves five in the first box and the rest nowhere. Tab between them |
+| *"Setup did not find a keyboard connected to your computer"*, after the keyboard has been working all along | **`adbport.sys` was not loaded.** Input up to that point goes through the firmware; NT's own keyboard stack starts later and needs `\Device\KeyboardPort0`. Press `S` at the mass-storage screen and add the ADB entry from the support disk |
+
+A fifth, retired rather than diagnosed: *"Restarting computer…"* that never restarted was
+`HalReturnToFirmware` being a stub. Fixed 17 September; an installed disk with an older
+`\OS\WINNT40\HAL.DLL` still shows it.
+
+---
+
 ## A pattern worth noticing
 
 Read down that last column and a theme emerges: **on this machine the message very often names

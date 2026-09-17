@@ -1,5 +1,17 @@
 # Making an OEM CD
 
+
+> ### ⚠ Superseded
+>
+> **This route is retired.** Since 15 September 2026 nothing is written to the distribution CD,
+> in a delta or otherwise: everything the project adds travels on a floppy that Setup reads as
+> an ordinary manufacturer-supplied support disk. See **[The boot floppy](Emulator-The-boot-floppy)**
+> and [Running text-mode Setup](Emulator-Running-text-mode-Setup).
+>
+> This page is kept because the patch sites it documents are still the record of *what* has to
+> change in a distribution, and because ledger rows 8 and 10 — both retired by the floppy — are
+> only legible against it.
+
 > **This page owns:** giving the HAL a computer type and a filename of its own inside your copy
 > of the NT CD, so Setup offers it, loads it, and installs it correctly.
 

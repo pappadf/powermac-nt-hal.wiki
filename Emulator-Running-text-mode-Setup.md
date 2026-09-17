@@ -1,235 +1,218 @@
 # Running text-mode Setup
 
 > **This page owns:** the end-to-end recipe for installing Windows NT 4.0 onto an emulated
-> Apple Network Server — from the computer-type menu to *"This portion of Setup has completed
-> successfully"*.
+> Apple Network Server — every key you press, from the first Open Firmware prompt to
+> *"This portion of Setup has completed successfully"*.
 
-This is the longest single operation in the project: roughly **35–60 minutes** of emulated time,
-sixty-one screens, and a disk image at the end of it. Read the whole page before starting one —
-several of the steps are ordering-sensitive, and finding out at minute forty is expensive.
+Roughly **25–40 minutes** of wall-clock time. Nothing is written to your CD image at any point.
+Read [The boot floppy](Emulator-The-boot-floppy) first: this page assumes you have one and that
+your machine is configured the way that page describes.
 
 ---
 
 ## Before you start
 
-You need all of these. Each links to the page that produces it.
-
 | | |
 |---|---|
-| A built emulator | [Getting Granny Smith](Emulator-Getting-Granny-Smith) — and note it needs a **specific branch**, not mainline |
-| An ANS ROM and an NT 4.0 PowerPC CD image | [Media you must supply](Emulator-Media-you-must-supply) |
-| `build/hal.dll` | [Building the HAL](Emulator-Building-the-HAL) |
-| A patched CD image, or the patch files for one | [Making an OEM CD](Emulator-Making-an-OEM-CD) |
+| A built emulator | [Getting Granny Smith](Emulator-Getting-Granny-Smith) |
+| An ANS ROM and a **stock** NT 4.0 PowerPC CD image | [Media you must supply](Emulator-Media-you-must-supply) |
+| `tmp/boot-floppy.img` | [The boot floppy](Emulator-The-boot-floppy) |
 | A partitioned disk image | [Preparing disks](Emulator-Preparing-disks) |
-| A **pre-`go` checkpoint** | see below |
-| Free disk space | each run materialises roughly **1.1 GB** of copy-on-write deltas |
+| A machine with **64 MB** of RAM | not the 32 MB default — see the boot-floppy page |
 
-### The pre-`go` checkpoint
-
-Almost nothing here starts from a cold boot. A checkpoint taken at the Open Firmware prompt —
-with the veneer loaded and `go` **not yet typed** — is the starting point for every run, and it
-is also the only point at which some patches can be applied.
-
-That last part is a trap worth stating plainly. Anything the veneer or `SETUPLDR` reads *once*, at
-startup, must be patched **before `go`**. A checkpoint taken later, at Setup's menus, already has
-those files parsed and cached, and a patch applied there appears to do nothing at all. The
-`TXTSETUP.SIF` edits from [Making an OEM CD](Emulator-Making-an-OEM-CD) are in that category.
+No patched CD. No pre-`go` checkpoint. Both were retired on 15 September; if you have notes
+telling you to make either, they are out of date.
 
 ---
 
-## Understanding the two disks
+## Stage 1 — the firmware
 
-This is the part that most often confuses people on a first run, so it is worth a diagram.
+Cold-boot the machine. The firmware tries its default boot device, fails, and drops to `0 >`:
 
 ```
-   tmp/nt-hal.iso          ← your CD image           }
-   tmp/nt-hdd-...img       ← your prepared hard disk }  never read once a checkpoint exists
-
-              checkpoint.load
-                    │
-                    ▼
-   /tmp/gs-image-ro/xxxx.delta      ← the CD,   copy-on-write
-   tmp/ckpt-daemon/yyyy.delta       ← the disk, copy-on-write
-                    │
-                    ▼
-              the guest sees these
+disk2:aix   can't OPEN: /bandit/53c825@11/sd@2,0:aix
+To continue booting from the default boot device type:
+BOOT<return>
+ ok
+0 >
 ```
 
-A checkpoint carries the state of every attached image. Loading one creates a **fresh delta** per
-writable image and seeds it from the checkpoint. From that moment the base files on disk are
-**never read again** — so editing `nt-hal.iso` after loading a checkpoint has no effect
-whatsoever, and every patch has to go into the delta instead.
+That failure is normal — `disk2` is the ROM's own default and nothing is there.
 
-That is what `--delta-patch` (for the CD) and `--disk-delta` (for the hard disk) are for.
-→ [Checkpoints and deltas](Emulator-Checkpoints-and-deltas)
+**Type, once per machine:**
+
+```forth
+load fd:,\setup.of
+load-base loadsize eval
+```
+
+The machine prints `powermac-nt-hal: setting little-endian mode, then resetting` and restarts.
+Wait for the `0 >` prompt to come back.
+
+**Then type, every boot:**
+
+```forth
+load fd:,\boot.of
+load-base loadsize eval
+```
+
+You should see the veneer load and the OEM disk read into RAM:
+
+```
+Loading PE/COFF image_base 50000
+powermac-nt-hal: reading the OEM disk into RAM (this takes a while) .........
+powermac-nt-hal: B40 blocks of the OEM disk are in RAM
+powermac-nt-hal: starting Windows NT Setup
+Open Firmware ARC Interface  Version 3.0
+Booting from 'multi(0)scsi(0)cdrom(0)fdisk(0)\PPC\SETUPLDR'
+```
+
+`B40` is 0xB40 = 2880 blocks, the whole floppy. If you get `VrOpen returned 8` here, the CD is
+not at id 0 on the first controller.
 
 ---
 
-## The run
+## Stage 2 — the computer type
 
-From the Granny Smith checkout, with the daemon running. `$HAL` is wherever you cloned
-`powermac-nt-hal`:
+Setup loads its files and stops at the computer-type menu. The list is all IBM and Motorola
+machines; none of them is this one.
 
-```bash
-HAL=/path/to/powermac-nt-hal
+**Press:** ↓ to **`Other`**, then **Enter**.
+**Then:** Enter again when it asks for the manufacturer-supplied disk — the floppy is already in
+the drive.
 
-# Ten Page Downs to get through the licence agreement
-ARGS=""; for i in $(seq 1 10);  do ARGS="$ARGS --adb-then #121"; done
-# Beats: a keystroke that does nothing, to let the file copy make progress
-POST=""; for i in $(seq 1 50);  do POST="$POST --adb-then #61";  done
-# Enter at the completion screen, then more beats so NT flushes before capture
-TAIL="--adb-then \n"; for i in $(seq 1 15); do TAIL="$TAIL --adb-then #61"; done
+You are offered exactly one entry:
 
-python3 $HAL/tools/run-hal.py \
-    --ckpt   tmp/nt-kbd-menu-oem.ckpt \
-    --iso    tmp/nt-hal.iso \
-    --out    tmp/hal/setup.log --quiet 24 \
-    --computer-ups 3 \
-    --delta-patch $HAL/build/hal.dll \
-    --delta-patch tmp/hal/oem-ppc-dir.bin@209 \
-    --disk-delta  tmp/ckpt-daemon=tmp/nt-hdd-512mb-two.img \
-    --poke 0x5474c=0x60000000 \
-    --bp <videoprt-address> --onbreak "machine.memory.poke.l <addr> 0x38600000" \
-    --screenshot tmp/hal/setup.png \
-    --adb-then "\n" --adb-then "\n" $ARGS \
-    --adb-then "#100" --adb-then "\n" --adb-then "#61" --adb-then "#61" \
-    --adb-then "\n" --adb-then "\n" --adb-then "\n" --adb-then "#53" $POST $TAIL
-```
+> **Apple Network Server 500/700**
 
-### What each argument is doing
-
-| Argument | Why |
-|---|---|
-| `--ckpt` | the pre-`go` checkpoint |
-| `--computer-ups 3` | how many Up presses reach our entry in Setup's hardware menu. `5` is *MOTOROLA PowerStack* on a stock CD; `3` is the slot `mkoem.py` repurposes |
-| `--delta-patch $HAL/build/hal.dll` | writes the HAL into the CD's delta at the extent Setup will copy from |
-| `--delta-patch …oem-ppc-dir.bin@209` | the CD directory record, carrying **the HAL's length**. Re-generate it whenever the HAL changes size, or Setup's post-copy checksum will fail |
-| `--disk-delta` | splices the prepared disk into the disk delta after the load |
-| `--poke 0x5474c=…` | the veneer's CD-only raw-open workaround ([the ledger](Project-Ledger-of-workarounds), row 4) |
-| `--bp` / `--onbreak` | the video bypass — see the warning below |
-| `--adb-then` | one keystroke, then a screenshot. `#nnn` is a raw ADB key code; `\n` is Return |
-| `--screenshot` | writes `setup-00.png`, `setup-01.png`, … one per keystroke |
-
-### The one argument you must recompute
-
-`--bp` / `--onbreak` is the `VideoPortVerifyAccessRanges` bypass
-([the ledger](Project-Ledger-of-workarounds), row 6). Without it, Setup stops almost immediately
-with:
-
-> Setup has encountered a fatal error while initializing your computer's video.
-> (0, 0xC0000034)
-
-`0xC0000034` is `STATUS_OBJECT_NAME_NOT_FOUND` — no `\Device\Video0` was created.
-
-**Its addresses depend on where `videoprt.sys` happens to load, which moves whenever the HAL
-changes size.** Copying them from an older command is the most likely reason a previously working
-recipe stops working. Recompute them from the HAL's own module list, which it prints during
-phase 1 of any run:
-
-```
-HAL: module VIDEOPRT.SYS at 80705000 size 00007720
-```
-
-The base address there plus the function's RVA gives the breakpoint; the poke address is the
-physical equivalent with the little-endian word munge applied (`^ 4`).
-→ [Little-endian PowerPC](Theory-Little-endian-PowerPC),
-[Debugging recipes](Debugging-Recipes)
+**Press Enter** to take it. Setup loads `\HALSHINR.DLL` off the floppy.
 
 ---
 
-## The screens, in order
+## Stage 3 — mass storage, and the step everyone skips
 
-Screenshots of every one are in
-[`traces/`](https://github.com/pappadf/powermac-nt-hal/tree/main/traces).
+![The mass-storage screen, with the ADB driver added](images/setup-01-mass-storage.png)
 
-| | Screen | What to expect |
-|---|---|---|
-| 01 | Welcome | |
-| 02 | Mass storage detection | Enter to accept |
-| 03 | Licence agreement | ten Page Downs, then F8 (`#100`) |
-| 09 | Hardware list | should read **"Apple Network Server 500/700"** |
-| 10 | No system partition | only if the disk was not prepared |
-| 11–14 | Partition list, free space | |
-| 15 | Create and format | |
-| 16 | Install directory | `\WINNT` |
-| 17–18 | Disk examination, install on existing volume | |
-| 19–21 | Creating `\WINNT`, copying files | the long stretch; the beats exist for this |
-| 22 | **"This portion of Setup has completed successfully"** | |
+Setup shows what it recognised. Out of the box that is **only** the Symbios adapter.
 
-If screen 09 offers a Motorola or IBM machine rather than the Network Server, the OEM patches did
-not take — see the note about the pre-`go` checkpoint above.
+> **Press `S`**, then **`Other`**, then **Enter** for the support disk, and pick
+> **"Apple Desktop Bus keyboard and mouse, and the OEM disk (powermac-nt-hal)"**.
+
+Your screen should then list **two** devices, as above. **Press Enter** to continue.
+
+**Do not skip this.** The keyboard works right now because `SETUPLDR` takes input through the
+firmware — but NT's own keyboard stack starts later, and `\Device\KeyboardPort0` only exists if
+this driver is loaded. Skip it and Setup dies several screens on with
+
+> *Setup did not find a keyboard connected to your computer.*
+
+which is unrecoverable and costs you the whole run. The same driver also serves the OEM disk as
+`\Device\Floppy0`, which the file-copy phase needs.
 
 ---
 
-## Afterwards: capturing the disk
+## Stage 4 — the licence
 
-**Always check the image afterwards.** Installs used to come out with files whose directory entry
-claimed a size the allocated clusters could not cover, which NT later refuses to load with
-`STATUS_FILE_CORRUPT_ERROR` — in a way that looks nothing like a storage bug. Up to **98 files**
-were affected, including drivers and two registry hives.
+![The licence agreement](images/setup-02-licence.png)
 
-That was a HAL defect (`IoMapTransfer` promising the SCSI chip a contiguous run across pages that
-were not) and it is fixed — see
-[Capturing the installed image](Emulator-Capturing-the-installed-image) §2 — but the check costs
-seconds and is the only thing that tells you an install is sound before you build on it.
+**Press Page Down** until you reach the end — **eighteen times**. Then **F8** to accept.
 
-Letting the run press Enter at the completion screen and continue for a while — the `$TAIL` above
-does exactly that — is still good hygiene, since it lets NT shut down cleanly. Then capture and
-**check**:
-
-```bash
-python3 $HAL/tools/savedisk.py tmp/ckpt-daemon tmp/nt-installed.img --check
-```
-
-```
-tmp/nt-installed.img: 1048576 sectors (536870912 bytes) from 75cd23a9….delta
-check: every file's cluster chain covers its size
-```
-
-If it reports truncated files, the capture is not usable. Do not try to repair them one by one;
-re-run and capture later. → [Capturing the installed image](Emulator-Capturing-the-installed-image)
+(In the web UI these need the build of 17 September or later; before that the Apple Extended
+Keyboard block was missing from the browser's key map and neither key reached the guest.)
 
 ---
 
-## When it stops somewhere new
+## Stage 5 — the hardware list
 
-A first move that almost always pays: look at the **screenshots**. `--screenshot` writes one per
-keystroke, and the screen where things went wrong is usually obvious.
+![The hardware list](images/setup-03-hardware-list.png)
 
-| Symptom | Likely cause |
-|---|---|
-| Hardware list shows a Motorola/IBM machine | OEM patches not applied at the pre-`go` checkpoint |
-| *"The file halshinr.dll was not copied correctly"* | the CD directory record's length does not match the HAL — re-run `mkoem.py` |
-| *"fatal error while initializing your computer's video"* | the video bypass is missing or its addresses are stale |
-| Setup never finds a disk | the SCSI model patch, or `--disk-delta` picked the wrong delta |
-| No system partition offered | the disk was not prepared — see [Preparing disks](Emulator-Preparing-disks) |
-| Everything stalls with no output | check the daemon is alive; check free disk space |
+This is the screen that proves the floppy worked. It should read:
 
-For anything that ends in a bugcheck rather than a Setup message, go to
-[Decoding a bugcheck](Debugging-Decoding-a-bugcheck).
+```
+Computer: Apple Network Server 500/700
+ Display: Cirrus Logic 54M30 (Apple Network Server 500/700)
+Keyboard: XT, AT, or Enhanced Keyboard (83-104 keys)
+```
+
+**Press Enter** on *"The above list matches my computer."*
 
 ---
 
-## Honesty about this recipe
+## Stage 6 — the partition
 
-Three of the arguments above are **workarounds, not settings**, and they are the reason this is
-not yet a one-command install:
+![The partition list](images/setup-04-partition-list.png)
 
-- `--poke 0x5474c` patches a Microsoft binary in memory,
-- `--bp`/`--onbreak` defeats a resource-conflict check that is arguably correct,
-- `--disk-delta` exists because the machine has no way to partition its own disk.
+A disk from [Preparing disks](Emulator-Preparing-disks) shows unpartitioned space, a 32 MB `C:`
+and a 478 MB `D:`.
 
-All three, and everything else of the kind, are enumerated with what would replace them on
-[the ledger of workarounds](Project-Ledger-of-workarounds). None of them is hidden, and none of
-them is permanent.
+**Press ↓ twice** to land on **`D:`**, the 478 MB partition:
+
+![D: selected](images/setup-05-partition-selected.png)
+
+**Press Enter** to install to it.
+
+> **`C:` is the ARC system partition.** Do not install to it — it exists to hold `OSLOADER.EXE`
+> and `HAL.DLL` where the firmware can read them, and Setup puts them there itself.
+
+### The file system
+
+![The file-system choice](images/setup-06-file-system.png)
+
+**Press Enter** on **"Leave the current file system intact (no changes)"**, which is already
+highlighted.
+
+> **Do not choose NTFS.** The firmware and the veneer read FAT only; an NTFS volume here cannot
+> be booted.
+
+### The directory
+
+![The install directory](images/setup-07-directory.png)
+
+**Press Enter** to accept `\WINNT`.
+
+### The disk examination
+
+![The disk examination prompt](images/setup-08-disk-exam.png)
+
+**Press ESC** to skip the exhaustive examination. It finds nothing on an image and costs several
+minutes.
+
+---
+
+## Stage 7 — the copy, and the end
+
+The file copy runs for ten to fifteen minutes. Then:
+
+![This portion of Setup has completed successfully](images/setup-09-complete.png)
+
+**Press Enter.** With a HAL from 17 September or later the machine actually restarts — the HAL
+sends Cuda a RESET SYSTEM command and the firmware comes back. With an older one it sits on
+*"Restarting computer…"* for ever; that is not a hang in Setup, and **nothing is lost** — every
+file is on disk before that prompt appears. Stop the machine and cold-boot it.
+
+### Save the disk before you stop the machine
+
+The guest's writes live in the emulator's own copy of the image. From a script, or the shell:
+
+```
+machine.scsi2.device[0].image.export("tmp/nt-installed.img")
+```
+
+It refuses to overwrite, so remove the destination first. Do **not** rely on killing the
+process: see [Capturing the installed image](Emulator-Capturing-the-installed-image).
+
+---
+
+## What you have now
+
+A disk with an ARC system partition carrying `\OS\WINNT40\{HAL.DLL,OSLOADER.EXE,VENEER.EXE}` and
+a 478 MB volume carrying `\WINNT`. Text-mode Setup is half the install; the GUI half runs from
+the disk you just made.
 
 ---
 
 ## Next
 
-- [Capturing the installed image](Emulator-Capturing-the-installed-image) — getting a usable
-  image out.
-- [Booting the installed system](Emulator-Booting-the-installed-system) — starting what you just
-  installed.
-- [Iterating on the HAL](Emulator-Iterating-on-the-HAL) — changing the HAL without doing any of
-  this again.
+- [Booting the installed system](Emulator-Booting-the-installed-system) — including GUI-mode Setup
+- [Capturing the installed image](Emulator-Capturing-the-installed-image)
+- [Error codes seen](Reference-Error-codes-seen) — when a stage does not look like this

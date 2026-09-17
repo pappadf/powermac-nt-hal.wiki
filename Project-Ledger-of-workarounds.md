@@ -85,22 +85,31 @@ fixes accepted upstream. That is an open project and a large one.
 
 ---
 
-## Group 2 — patches to the user's media (rows 8, 10)
+## Group 2 — patches to the user's media (rows 7, 8, 10 — all retired)
 
-| # | What | Why it is not a fix |
+**This group is empty.** Nothing is written to the distribution CD any more, in a delta or
+otherwise.
+
+| # | What it was | How it went |
 |---|---|---|
-| 8 | `TXTSETUP.SIF` and the `\PPC` directory record patched in the CD's copy-on-write layer | it edits proprietary media, even if only in a delta |
-| 10 | A driver written over `\PPC\I8042PRT.SYS` | abuses a filename `SETUPLDR` hardcodes |
+| 8 | `TXTSETUP.SIF` and the `\PPC` directory record patched in the CD's copy-on-write layer | **retired 15 September 2026** — the boot floppy |
+| 10 | A driver written over `\PPC\I8042PRT.SYS`, because `SETUPLDR` hardcodes that name | **retired 15 September 2026** — the ADB driver is offered under `[SCSI]` in `TXTSETUP.OEM`, the one OEM class `SETUPLDR` loads arbitrary drivers for |
 
-Row 7 was in this group and is **retired**: the HAL used to be delivered by overwriting
+Rows 8 and 10 went the same way: everything the project adds moved onto a 1.44 MB floppy that
+Setup reads as an ordinary manufacturer-supplied support disk. The prediction below turned out
+to be exactly right — it *was* the OEM driver-disk mechanism these patches had been imitating by
+hand. → **[The boot floppy](Emulator-The-boot-floppy)**
+
+Row 7 was in this group and was retired earlier: the HAL used to be delivered by overwriting
 `HALEAGLE.DLL` and selected by picking *MOTOROLA PowerStack* at Setup's menu. That impersonated
 another machine's HAL and broke the moment Setup tried to *install* it.
 [`tools/mkoem.py`](https://github.com/pappadf/powermac-nt-hal/blob/main/tools/mkoem.py) replaced
 it with a computer type and a filename of our own.
 → [Making an OEM CD](Emulator-Making-an-OEM-CD)
 
-**What would retire the rest:** a real OEM driver disk — `winnt.sif` plus `txtsetup.oem` — which
-is exactly the mechanism these patches are imitating by hand.
+*(The line that stood here read: "**What would retire the rest:** a real OEM driver disk —
+`winnt.sif` plus `txtsetup.oem` — which is exactly the mechanism these patches are imitating by
+hand." It is left on the record because it was correct.)*
 
 ---
 

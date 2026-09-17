@@ -3,7 +3,7 @@
 > **This page owns:** where the project actually is, and what is next. It is the page expected to
 > change most often — check the date before trusting it.
 
-**Last updated: 15 September 2026.**
+**Last updated: 17 September 2026.**
 
 If this page and the repository disagree, the repository is right.
 [`STORY.md`](https://github.com/pappadf/powermac-nt-hal/blob/main/STORY.md) and the draft
@@ -20,11 +20,14 @@ runs: firmware → veneer → `OSLOADER.EXE` → registry → boot drivers → k
 Setup → **GUI-mode Setup** → logon → the shell, in graphics mode at 640x480 on the machine's
 Cirrus, with keyboard and mouse through the HAL's own Cuda/ADB transport. Setup's own detection
 names the parts: computer *"Apple Network Server 500/700"*, display *"cirrus compatible display
-adapter"*. A patched CD and staging image now **cold-boot Setup from power-on with no memory
-pokes and no breakpoints** — the veneer patches are bytes in the image rather than instructions
-someone types. It has never run on real hardware, and workarounds remain in the loop — including
-the video resource bypass, which graphics-mode Setup still depends on, and two registry values
-that have to be corrected by hand after Setup writes them wrongly.
+adapter"*. **Nothing is written to the distribution CD**: everything this project adds travels on
+a floppy Setup reads as an ordinary support disk, which retired ledger rows 8 and 10 — see
+[The boot floppy](Emulator-The-boot-floppy). On 17 September a **complete installation was built
+from nothing** on a fresh disk and cold-booted to its logon screen: text-mode Setup, GUI-mode
+Setup through to *"Windows NT 4.00 has been installed successfully"*, and the finished disk
+booting on its own. It has never run on real hardware, and workarounds remain in the loop —
+including the video resource bypass, which graphics-mode Setup still depends on, and two registry
+values that have to be corrected by hand after Setup writes them wrongly.
 
 ---
 
@@ -93,6 +96,19 @@ well as a HAL.
 ---
 
 ## Recently closed
+
+**17 September 2026 — the BitBLT engine.** GUI-mode Setup drew almost nothing because
+`cirrus.dll` hands its fills to the GD5430's blitter through memory-mapped registers in the
+legacy VGA window, and the emulated part had neither. Both are modelled now; the engine-drawn
+wizard differs from a CPU-drawn reference in **0 of 307,200 pixels**.
+→ [The NT video stack](Theory-The-NT-video-stack)
+
+**17 September 2026 — NT's restart works.** `HalReturnToFirmware` was a stub that spun, so
+*"Press ENTER to restart your computer"* never restarted anything. It now sends Cuda a RESET
+SYSTEM command, the same path Open Firmware's `reset-all` takes.
+
+**15 September 2026 — the boot floppy.** Ledger rows 8 and 10 retired; a stock CD from here on.
+
 
 Worth recording, because it explains why the project moved when it did.
 
