@@ -73,34 +73,52 @@ and understand that skipping it costs you the keyboard several screens later.
 
 ## 2. Building one
 
+One command. You need a Windows NT 4.0 PowerPC CD image and nothing else:
+
 ```bash
 cd powermac-nt-hal
-make                                        # produces build/hal.dll
-
-python3 tools/mkbootfloppy.py --out tmp/boot-floppy.img \
-    --veneer         tmp/veneer-fd.exe   \
-    --disk-veneer    tmp/veneer-disk.exe \
-    --setupldr       tmp/hal/cd/SETUPLDR \
-    --hal            build/hal.dll       \
-    --display-driver tmp/oemsrc/cirrus.sys \
-    --display-dll    tmp/oemsrc/cirrus.dll \
-    --vga-aperture   0x90000000
+make floppy ISO=/path/to/your/windows-nt-4.0-ppc.iso
 ```
 
-It prints the veneer's start block and length, which the cold-boot script generator needs:
+→ `build/boot-floppy.img`.
+
+That compiles the HAL and the ADB driver, takes the four files it cannot ship off the image you
+named, patches the veneer twice, and lays out the floppy:
 
 ```
-\PPC\VENEER.EXE   161792 bytes at block 33 (0x21), 316 blocks (0x13c) — contiguous
+Taking four files off /path/to/nt4-ppc.iso:
+  veneer.exe     161792 bytes   the ARC firmware veneer
+  SETUPLDR       401408 bytes   NT's text-mode Setup loader
+  cirrus.sys      61168 bytes   the display miniport
+  cirrus.dll      80176 bytes   the display driver
+Patching the veneer, twice:
+  for the cd: veneer-fd.exe
+  for the disk: veneer-disk.exe
+Laying out the floppy:
+  build/boot-floppy.img: 1474560 bytes, FAT12, 1835/2847 clusters used
+  \PPC\VENEER.EXE   161792 bytes at block 33 (0x21), 316 blocks (0x13c) — contiguous
 ```
 
-`--vga-aperture 0x90000000` is ledger row 6: the display miniport's legacy VGA access range is
-moved out of `0xA0000`, which no CPU on this board can reach across Bandit, into somewhere it
-can. `mkbootfloppy.py` applies it to `cirrus.sys` as it copies and recomputes the PE checksum.
+**Rebuild it every time you rebuild the HAL.** The copy on the floppy is the one text-mode Setup
+loads; a stale one looks exactly like a fix that did not work.
 
-**Rebuild the floppy every time you rebuild the HAL.** The copy on the floppy is the one
-text-mode Setup loads; a stale one looks exactly like a fix that did not work.
+### What the one command is doing
 
----
+Useful if a step fails, or if you want to substitute a file.
+
+| step | tool |
+|---|---|
+| Read `\PPC\{VENEER.EXE,SETUPLDR,CIRRUS.SYS,CIRRUS.DLL}` out of the ISO | `tools/isocat.py` |
+| Two veneers: `--for cd` carries the `VrOpen` patch (ledger row 4), `--for disk` deliberately does not (wall 46) | `tools/mkveneer.py` |
+| Compile `hal.dll` and `adbport.sys` | `make` |
+| Lay out the FAT12 image, write `txtsetup.oem`, generate the three `.OF` scripts | `tools/mkbootfloppy.py` |
+
+`CIRRUS.DLL` is not on the CD under that name: NT ships it as **`CIRRUS.DL_`**, a Microsoft
+Cabinet holding one MSZIP-compressed file. `isocat.py` notices the `_` and unpacks it, so you ask
+for the name you want rather than the name on the disc.
+
+`mkfloppy.py` takes `--vga-aperture` (default `0x90000000`, ledger row 6 — `0xA0000` is
+unreachable across Bandit), `--adb-driver` to substitute another keyboard driver, and `--out`.
 
 ## 3. Starting it — the two lines
 
